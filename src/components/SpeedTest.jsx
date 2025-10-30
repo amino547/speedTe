@@ -63,70 +63,48 @@ const SpeedTest = ({ onDataUpdate }) => {
       setLoadingLocation(true)
       
       // Try multiple APIs in sequence for maximum reliability
+      // Using APIs that work well with hosted applications
       
-      // API 1: ipify.org (Most reliable HTTPS API)
+      // API 1: ipwhois.app (Free, HTTPS, CORS-friendly, works on hosted sites)
       try {
-        console.log('Trying ipify.org for IP...')
-        const ipResponse = await fetch('https://api.ipify.org?format=json')
-        if (ipResponse.ok) {
-          const ipData = await ipResponse.json()
-          console.log('✅ Got IP from ipify:', ipData.ip)
-          
-          // Now get geolocation details from ipapi.co
-          try {
-            console.log('Fetching details from ipapi.co...')
-            const detailsResponse = await fetch(`https://ipapi.co/${ipData.ip}/json/`)
-            if (detailsResponse.ok) {
-              const details = await detailsResponse.json()
-              console.log('✅ Got details:', details)
-              if (!details.error) {
-                setLocation({
-                  country: details.country_name || 'Unknown',
-                  city: details.city || 'Unknown',
-                  region: details.region || 'Unknown',
-                  countryCode: details.country_code || '',
-                  ip: ipData.ip,
-                  ipv6: details.version === 'IPv6' ? ipData.ip : null,
-                  isp: details.org || 'Unknown ISP',
-                  asn: details.asn || 'Unknown',
-                  timezone: details.timezone || 'Unknown',
-                  postal: details.postal || '',
-                  latitude: details.latitude || null,
-                  longitude: details.longitude || null,
-                  continent: details.continent_code || ''
-                })
-                return
-              }
-            }
-          } catch (detailError) {
-            console.warn('Details fetch failed, using IP only:', detailError)
-            // At least show the IP
+        console.log('Trying ipwhois.app...')
+        const response = await fetch('https://ipwhois.app/json/', {
+          method: 'GET'
+        })
+        if (response.ok) {
+          const data = await response.json()
+          console.log('✅ IP Info from ipwhois.app:', data)
+          if (data.success && data.ip) {
             setLocation({
-              country: 'Unknown',
-              city: 'Unknown',
-              region: 'Unknown',
-              countryCode: '',
-              ip: ipData.ip,
+              country: data.country || 'Unknown',
+              city: data.city || 'Unknown',
+              region: data.region || 'Unknown',
+              countryCode: data.country_code || '',
+              ip: data.ip,
               ipv6: null,
-              isp: 'Unknown ISP',
-              asn: 'Unknown',
-              timezone: 'Unknown',
-              postal: '',
-              latitude: null,
-              longitude: null,
-              continent: ''
+              isp: data.isp || data.org || 'Unknown ISP',
+              asn: data.asn || 'Unknown',
+              timezone: data.timezone || 'Unknown',
+              postal: data.postal || '',
+              latitude: data.latitude || null,
+              longitude: data.longitude || null,
+              continent: data.continent || ''
             })
             return
           }
         }
       } catch (error) {
-        console.warn('❌ ipify.org failed:', error)
+        console.warn('❌ ipwhois.app failed:', error)
       }
 
-      // API 2: ipapi.co direct (fallback)
+      // API 2: ipapi.co with better error handling
       try {
-        console.log('Trying ipapi.co direct...')
-        const response2 = await fetch('https://ipapi.co/json/')
+        console.log('Trying ipapi.co...')
+        const response2 = await fetch('https://ipapi.co/json/', {
+          headers: {
+            'Accept': 'application/json'
+          }
+        })
         if (response2.ok) {
           const data = await response2.json()
           console.log('✅ IP Info from ipapi.co:', data)
@@ -150,15 +128,74 @@ const SpeedTest = ({ onDataUpdate }) => {
           }
         }
       } catch (error) {
-        console.warn('❌ ipapi.co direct failed:', error)
+        console.warn('❌ ipapi.co failed:', error)
       }
 
-      // API 3: freeipapi.com (HTTPS fallback)
+      // API 3: ipify + ipwhois.app (Reliable combination)
+      try {
+        console.log('Trying ipify.org for IP...')
+        const ipResponse = await fetch('https://api.ipify.org?format=json')
+        if (ipResponse.ok) {
+          const ipData = await ipResponse.json()
+          console.log('✅ Got IP from ipify:', ipData.ip)
+          
+          // Now get geolocation from ipwhois.app (CORS-friendly)
+          try {
+            console.log('Fetching details from ipwhois.app...')
+            const detailsResponse = await fetch(`https://ipwhois.app/json/${ipData.ip}`)
+            if (detailsResponse.ok) {
+              const details = await detailsResponse.json()
+              console.log('✅ Got details from ipwhois.app:', details)
+              if (details.success) {
+                setLocation({
+                  country: details.country || 'Unknown',
+                  city: details.city || 'Unknown',
+                  region: details.region || 'Unknown',
+                  countryCode: details.country_code || '',
+                  ip: ipData.ip,
+                  ipv6: null,
+                  isp: details.isp || 'Unknown ISP',
+                  asn: details.asn || 'Unknown',
+                  timezone: details.timezone || 'Unknown',
+                  postal: details.postal || '',
+                  latitude: details.latitude || null,
+                  longitude: details.longitude || null,
+                  continent: details.continent || ''
+                })
+                return
+              }
+            }
+          } catch (detailError) {
+            console.warn('ipwhois.app failed, showing IP only:', detailError)
+            // At least show the IP
+            setLocation({
+              country: 'Unknown',
+              city: 'Unknown',
+              region: 'Unknown',
+              countryCode: '',
+              ip: ipData.ip,
+              ipv6: null,
+              isp: 'Unknown ISP',
+              asn: 'Unknown',
+              timezone: 'Unknown',
+              postal: '',
+              latitude: null,
+              longitude: null,
+              continent: ''
+            })
+            return
+          }
+        }
+      } catch (error) {
+        console.warn('❌ ipify.org + ipwhois.app failed:', error)
+      }
+
+      // API 4: freeipapi.com (HTTPS fallback)
       try {
         console.log('Trying freeipapi.com...')
-        const response3 = await fetch('https://freeipapi.com/api/json')
-        if (response3.ok) {
-          const data = await response3.json()
+        const response4 = await fetch('https://freeipapi.com/api/json')
+        if (response4.ok) {
+          const data = await response4.json()
           console.log('✅ IP Info from freeipapi.com:', data)
           setLocation({
             country: data.countryName || 'Unknown',
